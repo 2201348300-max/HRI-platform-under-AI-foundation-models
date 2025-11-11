@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>AI赋能的商品住宅健康指数构建平台</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+  :root{--bg:#f7f8fa;--card:#fff;--txt:#1f2328;--muted:#6b7280;--accent:#2563eb;--good:#10b981;--warn:#f59e0b;--bad:#ef4444;--soft:#eef2ff}
+  [data-theme="dark"]{--bg:#0f172a;--card:#111827;--txt:#e5e7eb;--muted:#9ca3af;--accent:#60a5fa;--good:#34d399;--warn:#fbbf24;--bad:#f87171;--soft:#1f2a44}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.6 system-ui,-apple-system,Segoe UI,Roboto,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;background:var(--card);position:sticky;top:0;z-index:9;box-shadow:0 1px 0 rgba(0,0,0,.06)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{padding:8px 12px;border-radius:8px;background:var(--card);border:1px solid rgba(0,0,0,.08);cursor:pointer}
+  .btn:hover{filter:brightness(0.96)}
+  .select{padding:8px 12px;border-radius:8px;border:1px solid rgba(0,0,0,.08);background:var(--card);color:var(--txt)}
+  .tag{padding:2px 8px;border-radius:999px;background:var(--soft);font-size:12px;color:var(--accent)}
+
+  .wrap{max-width:1180px;margin:14px auto;padding:0 14px;display:grid;grid-template-columns:1.15fr 1fr;gap:14px}
+  .card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 1px 0 rgba(0,0,0,.06)}
+  h1,h2{margin:0} h2{font-size:16px;margin-bottom:8px}
+  .footnote{font-size:12px;color:var(--muted);margin-top:6px}
+
+  /* 封面 */
+  .cover{min-height:100%;display:flex;flex-direction:column;position:relative;overflow:hidden}
+  #stars{position:absolute;inset:0;z-index:-1}
+  .cover-hero{flex:1;display:flex;align-items:center;justify-content:center;padding:40px 14px}
+  .hero-panel{max-width:980px;width:100%;background:var(--card);border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.08);padding:28px;backdrop-filter: blur(6px)}
+  .hero-title{font-size:28px;margin-bottom:6px;text-align:center}
+  .hero-sub{color:var(--muted);margin-bottom:20px;text-align:center}
+  .city-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .city-card{border:1px solid rgba(0,0,0,.06);border-radius:12px;padding:16px;background:linear-gradient(180deg,transparent,rgba(37,99,235,.06));position:relative;transition:transform .25s,box-shadow .25s;cursor:pointer;z-index:1}
+  .city-card:hover{transform:translateY(-4px) scale(1.01);box-shadow:0 10px 26px rgba(0,0,0,.14)}
+  .city-name{font-size:18px;margin-bottom:6px}
+  .city-desc{color:var(--muted);font-size:13px}
+  .badge{position:absolute;top:10px;right:10px;font-size:12px;padding:2px 6px;border-radius:999px;background:var(--accent);color:#fff;pointer-events:none}
+  .backlink{cursor:pointer;color:var(--accent);text-decoration:underline}
+
+  /* KPI */
+  .kpiCol{display:flex;flex-direction:column;gap:10px}
+  .kpiItem{display:flex;flex-direction:column;gap:6px;border:1px solid rgba(0,0,0,.06);border-radius:12px;padding:12px;background:linear-gradient(0deg,var(--soft),transparent);max-width:240px}
+  .kpiItem small{color:var(--muted)}
+  .kpiItem b{font-size:24px}
+  .sliderbox{display:flex;gap:10px;align-items:center;margin-top:8px}
+  input[type="range"]{width:100%}
+
+  /* 时间轴：可滚动，分年标题 */
+  .timeline{position:relative;margin:6px 0 0 12px;padding:8px 0 8px 22px;border-left:2px solid #e5e7eb;max-height:308px;overflow:auto}
+  [data-theme="dark"] .timeline{border-color:#223047}
+  .tl-year{position:sticky;top:0;margin:12px 0 6px -10px;padding:4px 8px;border-radius:8px;background:var(--bg);font-weight:700;z-index:1}
+  .tl-item{position:relative;margin:8px 0;padding:8px 12px;border:1px solid rgba(0,0,0,.06);border-radius:10px;background:var(--card)}
+  .tl-item::before{content:"";position:absolute;left:-29px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px #fff;opacity:.9}
+  [data-theme="dark"] .tl-item::before{box-shadow:0 0 0 3px #0f172a}
+  .tl-date{font-size:12px;color:var(--muted)}
+  .tl-title{font-weight:600;margin:2px 0}
+  .tl-note{color:var(--muted)}
+  .timeline[data-condensed="1"] .tl-item{margin:6px 0;padding:6px 10px}
+  .timeline[data-condensed="1"] .tl-date{font-size:11px}
+  .timeline[data-condensed="1"] .tl-title{font-size:13px}
+  .timeline[data-condensed="1"] .tl-note{font-size:12px}
+
+  #lineChart,#heatmap,#barChart,#radarChart{height:380px}
+  #mapChart{height:320px}
+
+  .seg{display:inline-flex;border:1px solid rgba(0,0,0,.08);border-radius:8px;overflow:hidden}
+  .seg button{padding:6px 10px;border:0;background:transparent;cursor:pointer}
+  .seg button.active{background:var(--accent);color:#fff}
+
+  .advice{display:flex;flex-direction:column;gap:8px}
+  .chip{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:12px;margin-right:6px}
+  .advice ul{margin:6px 0 0 18px}
+
+  .fade-in { animation: fadeIn .45s ease-out; }
+  @keyframes fadeIn { from {opacity:.15; transform:scale(.985);} to {opacity:1; transform:scale(1);} }
+
+  @media (max-width:1024px){.wrap{grid-template-columns:1fr}}
+</style>
+</head>
+<body data-theme="light">
+
+<!-- 封面 -->
+<div id="pageCover" class="cover">
+  <canvas id="stars"></canvas>
+  <div class="nav" style="position:static">
+    <div class="row"><strong>AI赋能的商品住宅健康指数构建平台</strong></div>
+    <div class="row">
+      <input id="csvInput" type="file" accept=".csv" style="display:none"/>
+      <button id="uploadBtn" class="btn">上传CSV替换数据</button>
+      <button id="themeBtn0" class="btn">深浅色切换</button>
+    </div>
+  </div>
+  <div class="cover-hero">
+    <div class="hero-panel">
+      <div class="hero-title">AI赋能的商品住宅健康指数构建平台</div>
+      <div class="hero-sub">请选择城市进入健康指数监测页面</div>
+      <div class="city-grid">
+        <div class="city-card" id="cardSY"><span class="badge">进入</span><div class="city-name">沈阳</div><div class="city-desc">新房稳步回升、二手震荡修复，结构性分化明显。</div></div>
+        <div class="city-card" id="cardXZ"><span class="badge">进入</span><div class="city-name">徐州</div><div class="city-desc">新房温和修复、二手缓步回升，分化收敛中。</div></div>
+        <div class="city-card" id="cardLY"><span class="badge">进入</span><div class="city-name">洛阳</div><div class="city-desc">新房品质导向增强、二手去库存推进，结构改善。</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 城市页 -->
+<div id="pageCity" style="display:none">
+  <div class="nav">
+    <div class="row">
+      <strong id="cityTitle">沈阳 · 商品住宅健康指数</strong>
+      <span class="tag" id="periodLabel">时间段：近12月</span>
+    </div>
+    <div class="row">
+      <select id="periodSel" class="select">
+        <option value="last12">近12月</option>
+        <option value="2025">2025年（含预测）</option>
+        <option value="2024">2024年</option>
+        <option value="2023">2023年</option>
+        <option value="2022">2022年</option>
+        <option value="2021">2021年</option>
+        <option value="2020">2020年</option>
+      </select>
+      <button id="exportBtn" class="btn">导出趋势图</button>
+      <button id="themeBtn" class="btn">深浅色</button>
+      <span class="backlink" id="backHome">返回封面</span>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- KPI -->
+    <div class="card">
+      <h2>概览（<span id="kpiMonth">—</span>）</h2>
+      <div class="kpiCol">
+        <div class="kpiItem"><small>新房健康指数（HRI_new）</small><b id="kpiNew">--</b><span id="kpiNewTrend" style="color:var(--muted)">—</span></div>
+        <div class="kpiItem"><small>二手房健康指数（HRI_second）</small><b id="kpiSecond">--</b><span id="kpiSecondTrend" style="color:var(--muted)">—</span></div>
+        <div class="kpiItem">
+          <small>预警等级（≥70绿，40–70黄，＜40红）</small><b id="kpiAlert">--</b>
+          <div class="sliderbox"><small style="color:var(--muted)">月份</small><input id="monthSlider" type="range" min="0" max="11" value="11"/></div>
+        </div>
+      </div>
+      <div class="footnote">注：2025-10（含）前为历史；后续至2026-06为模型预测（虚线）。</div>
+    </div>
+
+    <!-- 政策时间轴（分年+滚动） -->
+    <div class="card">
+      <h2>政策时间轴（国家/沈阳）</h2>
+      <div class="timeline" id="policyList"></div>
+    </div>
+
+    <!-- 趋势 -->
+    <div class="card" style="grid-column:1 / -1">
+      <h2>健康指数趋势（新房 vs 二手房）</h2>
+      <div id="lineChart"></div>
+    </div>
+
+    <!-- 热力图 -->
+    <div class="card">
+      <h2>月度预警热力图</h2>
+      <div id="heatmap"></div>
+    </div>
+
+    <!-- 驱动因素 -->
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h2>驱动因素贡献（四维）</h2>
+        <div class="row">
+          <div class="seg"><button id="segNew" class="active">新房</button><button id="segSecond">二手房</button></div>
+          <div class="seg" style="margin-left:8px"><button id="modeBar" class="active">柱状</button><button id="modeRadar">雷达</button></div>
+        </div>
+      </div>
+      <div id="barChart"></div>
+      <div id="radarChart" style="display:none"></div>
+      <div class="footnote">因子：经济与金融稳健性、政策支持与市场调控、舆情信心指数、住房品质与宜居性。</div>
+    </div>
+
+    <!-- 行政区热力图（可交互缩放） -->
+    <div class="card" id="mapCard">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h2>行政区热力图（沈阳）</h2>
+        <div class="row">
+          <div class="seg">
+            <button id="mapNewBtn" class="active">新房</button><button id="mapSecondBtn">二手房</button>
+          </div>
+          <div class="seg" style="margin-left:8px">
+            <button id="viewCity" class="active">全市</button><button id="viewCore">核心区放大</button><button id="mapReset">复位</button>
+          </div>
+        </div>
+      </div>
+      <div id="mapChart"></div>
+      <div class="footnote">支持鼠标滚轮缩放与拖拽（触控板部分设备需按住Ctrl再滚动）。核心区：沈河/和平/皇姑/大东/铁西/浑南/沈北新区。</div>
+    </div>
+
+    <!-- 下行因素与干预建议（与地图同排） -->
+    <div class="card" id="adviceCard" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <h2>下行因素与干预建议（<span id="advMonth">—</span>）</h2>
+        <button id="dlAdvice" class="btn">下载该月建议卡(PNG)</button>
+      </div>
+      <div class="advice" id="adviceBox"></div>
+      <div class="footnote">展示近12月与2025（含预测）；含3月滚动信号与区县差异诊断，建议更“狠”更可执行。</div>
+    </div>
+  </div>
+</div>
+
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  const $=s=>document.querySelector(s);
+  const toggleTheme=()=>{document.body.dataset.theme=(document.body.dataset.theme==='dark'?'light':'dark'); setTimeout(()=>{if(current) renderAll();},30);};
+
+  /* 封面进入 */
+  $('#themeBtn0').onclick=toggleTheme;
+  $('#cardSY').onclick=()=>{$('#pageCover').style.display="none";$('#pageCity').style.display="block";initCity('沈阳');};
+  $('#cardXZ').onclick=()=>alert('此示例暂仅开放沈阳');
+  $('#cardLY').onclick=()=>alert('此示例暂仅开放沈阳');
+  $('#backHome').onclick=()=>{$('#pageCity').style.display="none";$('#pageCover').style.display="block";};
+
+  /* 背景 */
+  (function stars(){
+    const c=document.getElementById('stars'), ctx=c.getContext('2d');
+    function resize(){c.width=window.innerWidth; c.height=window.innerHeight;}
+    window.addEventListener('resize',resize); resize();
+    const N=120, ps=Array.from({length:N},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*1.6+0.4,vx:(Math.random()-.5)*0.2,vy:(Math.random()-.5)*0.2,a:Math.random()*1}));
+    (function loop(){ctx.clearRect(0,0,c.width,c.height);
+      for(const p of ps){p.x+=p.vx; p.y+=p.vy; p.a+=0.02;
+        if(p.x<0||p.x>c.width) p.vx*=-1; if(p.y<0||p.y>c.height) p.vy*=-1;
+        const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*4);
+        g.addColorStop(0,`rgba(96,165,250,${0.8+0.2*Math.sin(p.a)})`); g.addColorStop(1,'rgba(96,165,250,0)');
+        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();}
+      requestAnimationFrame(loop);
+    })();
+  })();
+
+  /* 数据 */
+  function clamp(v){return Math.max(0,Math.min(1, +v.toFixed(3)))}
+  function genYear(year, baseNew, deltaNew, baseSec, deltaSec){
+    const rows=[];
+    for(let m=1;m<=12;m++){
+      const mm=String(m).padStart(2,'0'); const t=(m-1)/11;
+      const Hn=+(baseNew + deltaNew*t).toFixed(1);
+      const Hs=+(baseSec + deltaSec*t).toFixed(1);
+      const priceN = clamp(0.30 + 0.40*(Hn-50)/50);
+      const transN = clamp(0.40 + 0.50*(Hn-50)/50);
+      const econfinN= clamp((priceN*0.5 + transN*0.5));
+      const policyN = clamp(0.30 + 0.50*(Hn-50)/50);
+      const sentiN  = clamp(0.10 + 0.30*(Hn-50)/50);
+      const qualityN= clamp(0.35 + 0.50*(Hn-50)/50);
+      const econfinS= clamp(econfinN - 0.15);
+      const policyS = clamp(policyN - 0.02);
+      const sentiS  = clamp(sentiN - 0.05);
+      const qualityS= clamp(qualityN - 0.08);
+      rows.push({date:`${year}-${mm}`,market:"new",HRI:Hn,econfin:econfinN,policy:policyN,sentiment:sentiN,quality:qualityN,pred:false});
+      rows.push({date:`${year}-${mm}`,market:"second",HRI:Hs,econfin:econfinS,policy:policyS,sentiment:sentiS,quality:qualityS,pred:false});
+    }
+    return rows;
+  }
+  const SY={"2020":genYear(2020,55,6,49,4),"2021":genYear(2021,60,-2,52,-2),"2022":genYear(2022,56,-5,48,-6),"2023":genYear(2023,52,9,44,5),"2024":genYear(2024,65,9,50,6),"2025":genYear(2025,72,4,55,3)};
+  SY["last12"]=[...SY["2024"].filter(d=>d.date>="2024-11"&&d.market==="new"),...SY["2024"].filter(d=>d.date>="2024-11"&&d.market==="second"),...SY["2025"].filter(d=>d.date<="2025-10"&&d.market==="new"),...SY["2025"].filter(d=>d.date<="2025-10"&&d.market==="second")];
+
+  function forecastExtend(rows){
+    const merged = rows.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const lastNew = merged.filter(x=>x.market==="new").slice(-1)[0];
+    const lastSec = merged.filter(x=>x.market==="second").slice(-1)[0];
+    const out=[]; const months=["2025-11","2025-12","2026-01","2026-02","2026-03","2026-04","2026-05","2026-06"];
+    function push(mStr,isNew){
+      const prev = out.slice().reverse().find(r=>r.market==(isNew?"new":"second"));
+      const prevH = prev? prev.HRI : (isNew?lastNew:lastSec).HRI;
+      const H = +(prevH + (isNew?0.3:0.25)).toFixed(1);
+      const price = clamp(0.30 + 0.40*(H-50)/50), trans = clamp(0.40 + 0.50*(H-50)/50);
+      const econfin= clamp((price*0.5 + trans*0.5)), policy = clamp(0.30 + 0.50*(H-50)/50);
+      const senti  = clamp(0.10 + 0.30*(H-50)/50), quality= clamp(0.35 + 0.50*(H-50)/50);
+      out.push({date:mStr,market:isNew?"new":"second",HRI:H,econfin:isNew?econfin:clamp(econfin-0.15),policy:isNew?policy:clamp(policy-0.02),sentiment:isNew?senti:clamp(senti-0.05),quality:isNew?quality:clamp(quality-0.08),pred:true});
+    }
+    for(const d of months){ push(d,true); push(d,false); }
+    return out;
+  }
+
+  /* 政策库（国家+沈阳，按年丰富） */
+  const policies=[
+    // 2020
+    {date:"2020-02-10", src:"国家", title:"疫情期间减免/延期", note:"税费/房租/按揭阶段性优惠，维持基本盘。"},
+    {date:"2020-03-05", src:"国家", title:"推广线上售楼/远程审批", note:"降低接触成本、保障交易链条。"},
+    {date:"2020-04-20", src:"沈阳", title:"沈阳老旧小区改造年启动", note:"围绕保温、电梯、绿化等品质改善。"},
+    {date:"2020-06-10", src:"国家", title:"阶段性金融纾困", note:"缓解开发/按揭端流动性压力。"},
+    // 2021
+    {date:"2021-02-23", src:"国家", title:"土地“两集中”供地", note:"规范土拍节奏，稳地价稳预期。"},
+    {date:"2021-05-01", src:"沈阳", title:"人才购房支持优化", note:"重点产业人才购房便利化。"},
+    {date:"2021-06-25", src:"国家", title:"保障性租赁住房推进", note:"扩大保障供给，优化结构。"},
+    {date:"2021-09-20", src:"国家", title:"稳地价稳房价稳预期", note:"规范营销、严管金融杠杆。"},
+    // 2022
+    {date:"2022-05-15", src:"国家", title:"首套房贷利率下调", note:"降低刚需购房成本。"},
+    {date:"2022-07-30", src:"沈阳", title:"存量房交易便利化", note:"优化网签、不动产登记流程。"},
+    {date:"2022-08-25", src:"国家", title:"保交楼专项", note:"白名单融资，稳定交付与信心。"},
+    {date:"2022-11-13", src:"国家", title:"金融支持房地产16条", note:"多渠道纾困，压降风险。"},
+    // 2023
+    {date:"2023-01-10", src:"国家", title:"因城施策优化限购限售", note:"释放改善型需求。"},
+    {date:"2023-05-18", src:"国家", title:"公积金支持加大", note:"额度与提取便利提升。"},
+    {date:"2023-08-10", src:"沈阳", title:"二手房带押过户试点", note:"缩短交易链条，提升效率。"},
+    {date:"2023-09-01", src:"国家", title:"降首付降利率", note:"显著降低购房门槛（首套/二套差异化）。"},
+    // 2024
+    {date:"2024-02-01", src:"国家", title:"优化“认房不认贷”", note:"强化换房链条顺畅度。"},
+    {date:"2024-04-12", src:"沈阳", title:"人才与新市民安居支持", note:"积分落户、租售并举。"},
+    {date:"2024-05-17", src:"国家", title:"去库存化部署", note:"库存周期管理、盘活存量。"},
+    {date:"2024-08-16", src:"国家", title:"以旧换新/税费优惠", note:"置换补贴、税费减免促进二手流转。"},
+    // 2025
+    {date:"2025-01-08", src:"沈阳", title:"二手交易便利化升级", note:"网签/过户提速，压降中介非必要收费。"},
+    {date:"2025-03-10", src:"国家", title:"“好房子”与城市更新", note:"品质导向、结构升级、配套完善。"},
+    {date:"2025-04-20", src:"沈阳", title:"旧城片区微更新清单", note:"电梯/立面/口袋公园等项目加速。"},
+    {date:"2025-06-01", src:"国家", title:"保交楼白名单扩围", note:"交付稳定性进一步提升。"}
+  ];
+
+  /* CSV覆盖（可选） */
+  let customData=null;
+  const reader = new FileReader();
+  reader.onload=(e)=>{
+    const lines=e.target.result.split(/\r?\n/).filter(x=>x.trim());
+    const header=lines.shift().split(',').map(s=>s.trim()); const idx=k=>header.indexOf(k);
+    customData=lines.map(line=>{const v=line.split(',');return {date:v[idx('date')],market:v[idx('market')],HRI:+v[idx('HRI')],econfin:+v[idx('econfin')],policy:+v[idx('policy')],sentiment:+v[idx('sentiment')],quality:+v[idx('quality')],pred:String(v[idx('pred')]||'').toLowerCase()==='true'};});
+    alert('数据已加载：'+customData.length+' 条');
+  };
+  $('#uploadBtn').onclick=()=>$('#csvInput').click();
+  $('#csvInput').onchange=(e)=>{const f=e.target.files[0]; if(f) reader.readAsText(f,'utf-8');};
+
+  /* 状态与切片 */
+  let current={city:"沈阳",period:"last12",monthActive:null,factorMarket:'new',factorMode:'bar', mapMarket:'new', mapView:'city'};
+  $('#themeBtn').onclick=toggleTheme;
+  $('#periodSel').onchange=(e)=>{current.period=e.target.value;current.monthActive=null;renderAll();};
+
+  function slicePeriod(period){
+    if(customData){
+      const base=customData.slice().sort((a,b)=>a.date.localeCompare(b.date));
+      return period==='last12' ? base.slice(-24) : base.filter(d=>d.date.startsWith(period));
+    }
+    if(period==='last12') return mergeRows(SY["last12"]);
+    if(period==='2025'){const hist=SY["2025"].filter(d=>d.date<="2025-10"); const ext=forecastExtend(hist); return mergeRows([...hist,...ext]);}
+    return mergeRows(SY[period]||[]);
+  }
+  function mergeRows(rows){return rows.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.market.localeCompare(b.market));}
+  function groupByMarket(rows){
+    const newS=rows.filter(x=>x.market==="new").sort((a,b)=>a.date.localeCompare(b.date));
+    const secS=rows.filter(x=>x.market==="second").sort((a,b)=>a.date.localeCompare(b.date));
+    const months=[...new Set(newS.map(x=>x.date).concat(secS.map(x=>x.date)))].sort();
+    const predFlags=months.map(m=>(newS.find(r=>r.date===m)?.pred||secS.find(r=>r.date===m)?.pred)?true:false);
+    return {newS,secS,months,predFlags};
+  }
+  function setKPI(newS,secS,idx){
+    const i=(typeof idx==='number'? idx : newS.length-1);
+    const nn=newS[i]?.HRI, np=newS[i-1]?.HRI, sn=secS[i]?.HRI, sp=secS[i-1]?.HRI;
+    $("#kpiMonth").textContent=newS[i]?.date||"--";
+    $("#kpiNew").textContent=(nn!=null? nn.toFixed(1):"--");
+    $("#kpiSecond").textContent=(sn!=null? sn.toFixed(1):"--");
+    $("#kpiNewTrend").innerHTML=trend(nn,np);
+    $("#kpiSecondTrend").innerHTML=trend(sn,sp);
+    $("#kpiAlert").textContent=alertTxt(Math.min(nn??999,sn??999));
+    $("#advMonth").textContent=newS[i]?.date||"--";
+  }
+  function trend(now,prev){if(now==null||prev==null)return"—";const d=+(now-prev).toFixed(1);const cls=d>0?"color:var(--good)":d<0?"color:var(--bad)":"color:var(--muted)";const arrow=d>0?"↑":d<0?"↓":"→";return `<span style="${cls}">${arrow} ${d}</span>`;}
+  function alertTxt(v){if(v>=70)return"健康（绿）";if(v>=40)return"关注（黄）";return"警示（红）";}
+
+  let chartLine, chartHeat, chartBar, chartRadar, chartMap;
+
+  /* 时间轴（分年渲染，全量展示+滚动） */
+  function renderPolicies(){
+    const box=$("#policyList"); box.innerHTML='';
+    // 根据年份分组
+    const byYear={};
+    policies.forEach(p=>{const y=p.date.slice(0,4); (byYear[y]||(byYear[y]=[])).push(p);});
+    const years=Object.keys(byYear).sort();
+    let total=0;
+    years.forEach(y=>{
+      const h=document.createElement('div'); h.className='tl-year'; h.textContent=y; box.appendChild(h);
+      byYear[y].sort((a,b)=>a.date.localeCompare(b.date)).forEach(p=>{
+        total++;
+        const div=document.createElement('div'); div.className='tl-item';
+        div.innerHTML=`<div class="tl-date">${p.date} · ${p.src}</div><div class="tl-title">${p.title}</div><div class="tl-note">${p.note}</div>`;
+        box.appendChild(div);
+      });
+    });
+    if(total>10) box.setAttribute('data-condensed','1'); else box.removeAttribute('data-condensed');
+  }
+
+  /* 折线 */
+  function renderLine(months,newS,secS,predFlags){
+    if(!chartLine) chartLine=echarts.init(document.getElementById('lineChart'));
+    const showPred=predFlags.some(Boolean);
+    const newHist=[],newPred=[],secHist=[],secPred=[];
+    months.forEach((m,i)=>{
+      const nVal=newS.find(x=>x.date===m)?.HRI??null;
+      const sVal=secS.find(x=>x.date===m)?.HRI??null;
+      if(showPred&&predFlags[i]){newHist.push(null);newPred.push(nVal);secHist.push(null);secPred.push(sVal);}
+      else{newHist.push(nVal);newPred.push(null);secHist.push(sVal);secPred.push(null);}
+    });
+    const series=[
+      {name:'新房HRI',type:'line',smooth:true,symbol:'circle',symbolSize:6,lineStyle:{width:3,shadowBlur:12,shadowColor:'rgba(37,99,235,.28)'},areaStyle:{opacity:.08},data:newHist},
+      {name:'二手房HRI',type:'line',smooth:true,symbol:'circle',symbolSize:6,lineStyle:{width:3,shadowBlur:12,shadowColor:'rgba(16,185,129,.28)'},areaStyle:{opacity:.06},data:secHist}
+    ];
+    if(showPred){
+      series.push({name:'新房HRI（预测）',type:'line',smooth:true,symbol:'none',lineStyle:{type:'dashed',width:2},data:newPred});
+      series.push({name:'二手房HRI（预测）',type:'line',smooth:true,symbol:'none',lineStyle:{type:'dashed',width:2},data:secPred});
+    }
+    chartLine.setOption({
+      animationDuration:420,animationDurationUpdate:1000,animationEasingUpdate:'cubicBezier(.2,.8,.2,1)',
+      tooltip:{trigger:'axis',formatter:(ps)=>(ps[0]?.axisValue||'')+'<br/>'+ps.map(p=>`${p.marker}${p.seriesName}：${p.value==null?'-':p.value}`).join('<br/>')},
+      legend:{data:series.map(s=>s.name)},
+      grid:{left:40,right:20,top:40,bottom:40},
+      xAxis:{type:'category',data:months,axisPointer:{show:true}},
+      yAxis:{type:'value',min:0,max:100},
+      series
+    },true);
+    chartLine.off('click');
+    chartLine.on('click',(p)=>{if(p.componentType==='series'){current.monthActive=p.dataIndex;syncByIndex(newS,secS,p.dataIndex);}});
+  }
+
+  /* 月度热力图 */
+  function renderHeat(months,newS,secS){
+    if(!chartHeat) chartHeat=echarts.init(document.getElementById('heatmap'));
+    const data=[]; months.forEach((m,i)=>{const n=newS.find(x=>x.date===m)?.HRI; const s=secS.find(x=>x.date===m)?.HRI; if(n!=null) data.push([i,0,n]); if(s!=null) data.push([i,1,s]);});
+    chartHeat.setOption({
+      animation:true,animationDuration:420,animationDurationUpdate:600,animationEasing:'cubicOut',
+      tooltip:{formatter:p=>`${['新房','二手'][p.data[1]]} ${months[p.data[0]]}<br/>HRI：${(+p.data[2]).toFixed(1)}`},
+      grid:{left:60,right:20,top:30,bottom:50},
+      xAxis:{type:'category',data:months,axisTick:{show:false}},
+      yAxis:{type:'category',data:['新房','二手'],axisTick:{show:false}},
+      visualMap:{show:false,min:0,max:100,inRange:{color:['#ef4444','#f59e0b','#10b981']}},
+      series:[{type:'heatmap',data,itemStyle:{borderRadius:6,borderWidth:2,borderColor:'#ffffff22',shadowBlur:8,shadowColor:'rgba(0,0,0,.08)'},label:{show:true,formatter:p=>(+p.data[2]).toFixed(0),color:'#fff',fontWeight:'bold'}}]
+    },true);
+    chartHeat.off('click');
+    chartHeat.on('click',(p)=>{if(p.componentType==='series'){current.monthActive=p.data[0];syncByIndex(newS,secS,p.data[0]);}});
+  }
+
+  /* 因子图 */
+  function factorsForIndex(newS,secS,idx){
+    const i=(typeof idx==='number'? idx : newS.length-1);
+    const src=(current.factorMarket==='new')?newS[i]:secS[i]; const other=(current.factorMarket==='new')?secS[i]:newS[i];
+    const toNum=v=>(v==null||isNaN(+v)?0:+(+v).toFixed(3));
+    const names=['经济与金融稳健性','政策支持与市场调控','舆情信心指数','住房品质与宜居性'];
+    const a=[toNum(src?.econfin),toNum(src?.policy),toNum(src?.sentiment),toNum(src?.quality)];
+    const b=[toNum(other?.econfin),toNum(other?.policy),toNum(other?.sentiment),toNum(other?.quality)];
+    return {names,a,b,isPred:!!src?.pred};
+  }
+  function renderBarChart(names,vals,isPred){
+    if(!chartBar) chartBar=echarts.init(document.getElementById('barChart'));
+    chartBar.setOption({
+      animationDurationUpdate:700,animationEasingUpdate:'cubicBezier(.2,.8,.2,1)',
+      tooltip:{formatter:(p)=>`${p.name}<br/>${(p.value??0).toFixed(3)}${isPred?'（预测）':''}`},
+      grid:{left:40,right:20,top:20,bottom:40},
+      xAxis:{type:'category',data:names},
+      yAxis:{type:'value',min:0,max:1},
+      series:[{name:(current.factorMarket==='new'?'新房':'二手房')+'因子贡献',type:'bar',data:vals,barWidth:'50%',itemStyle:{borderRadius:[6,6,0,0]},label:{show:true,position:'top',formatter:(p)=>p.value.toFixed(2)}}]
+    },true);
+  }
+  function renderRadarChart(names,a,b){
+    if(!chartRadar) chartRadar=echarts.init(document.getElementById('radarChart'));
+    const indicator=names.map(n=>({name:n,max:1}));
+    chartRadar.setOption({
+      animationDuration:380,animationDurationUpdate:950,animationEasingUpdate:'cubicBezier(.2,.8,.2,1)',
+      tooltip:{},legend:{data:['新房','二手房']},
+      radar:{indicator,radius:'70%',splitNumber:5,axisName:{color:'#6b7280'},splitLine:{lineStyle:{opacity:.5}},splitArea:{areaStyle:{opacity:.06}},axisLine:{lineStyle:{opacity:.3}}},
+      series:[{type:'radar',data:[
+        {value:a,name:'新房',areaStyle:{color:new echarts.graphic.RadialGradient(0.5,0.5,1,[{offset:0,color:'rgba(37,99,235,.35)'},{offset:1,color:'rgba(37,99,235,.1)'}])},lineStyle:{width:3,shadowBlur:18,shadowColor:'rgba(37,99,235,.5)'}},
+        {value:b,name:'二手房',areaStyle:{color:new echarts.graphic.RadialGradient(0.5,0.5,1,[{offset:0,color:'rgba(16,185,129,.30)'},{offset:1,color:'rgba(16,185,129,.08)'}])},lineStyle:{width:3,shadowBlur:18,shadowColor:'rgba(16,185,129,.5)'}}
+      ]}]
+    },true);
+  }
+  function renderFactors(newS,secS,idx){
+    const {names,a,b,isPred}=factorsForIndex(newS,secS,idx);
+    if(current.factorMode==='bar'){ $('#barChart').style.display='block'; $('#radarChart').style.display='none'; renderBarChart(names,(current.factorMarket==='new'?a:b),isPred); }
+    else{ $('#barChart').style.display='none'; $('#radarChart').style.display='block'; renderRadarChart(names,a,b); }
+  }
+
+  /* 地图 */
+  let SY_GEOJSON=null;
+  async function ensureSYMap(){
+    if(SY_GEOJSON) return SY_GEOJSON;
+    const url='https://geo.datav.aliyun.com/areas_v3/bound/210100_full.json';
+    const res=await fetch(url); SY_GEOJSON=await res.json(); echarts.registerMap('shenyang',SY_GEOJSON); return SY_GEOJSON;
+  }
+  const CORE=['沈河区','和平区','皇姑区','大东区','铁西区','浑南区','于洪区','沈北新区'];
+  const DIST_OFFSETS={
+    new:{'和平区':+4,'沈河区':+3,'皇姑区':+2,'大东区':+1,'铁西区':+2,'浑南区':+3,'于洪区':+1,'沈北新区':+2,'苏家屯区':0,'辽中区':-2,'新民市':-3,'康平县':-4,'法库县':-4},
+    second:{'和平区':+3,'沈河区':+3,'皇姑区':+2,'大东区':+1,'铁西区':+2,'浑南区':+1,'于洪区':+1,'沈北新区':0,'苏家屯区':0,'辽中区':-2,'新民市':-3,'康平县':-4,'法库县':-4}
+  };
+  function seedHash(str){let h=0;for(let i=0;i<str.length;i++){h=(h<<5)-h+str.charCodeAt(i);h|=0;}return h>>>0;}
+  function seededNoise01(key){const x=seedHash(key)%233280;return ((x/233280)*9301+49297)%233280/233280;}
+  function buildDistrictSeries(monthStr,market,cityHRI){
+    const names=Object.keys(DIST_OFFSETS[market]);
+    return names.map(n=>{const base=cityHRI+(DIST_OFFSETS[market][n]||0);const jitter=(seededNoise01(monthStr+n+market)-0.5)*2.2;const v=Math.max(0,Math.min(100,+(base+jitter).toFixed(1)));return {name:n,value:v};});
+  }
+  async function renderMap(months,newS,secS,idx){
+    await ensureSYMap();
+    if(!chartMap) chartMap=echarts.init(document.getElementById('mapChart'));
+    const i=(typeof idx==='number'? idx : newS.length-1);
+    const monthStr=months[i]||(newS[i]?.date); const market=current.mapMarket;
+    const cityHRI=(market==='new'?newS[i]?.HRI:secS[i]?.HRI)||0;
+    const data=buildDistrictSeries(monthStr,market,cityHRI);
+
+    // 核心区高亮&视图设置
+    const regions = CORE.map(n=>({name:n,itemStyle:{opacity:1}}))
+      .concat(Object.keys(DIST_OFFSETS[market]).filter(n=>!CORE.includes(n)).map(n=>({name:n,itemStyle:{opacity:(current.mapView==='core'?0.25:1)}})));
+
+    chartMap.setOption({
+      animation:true,
+      tooltip:{formatter:p=>`${p.name}<br/>HRI：${(p.value??0).toFixed(1)}`},
+      visualMap:{min:0,max:100,left:10,bottom:10,text:['高','低'],inRange:{color:['#ef4444','#f59e0b','#10b981']},calculable:true},
+      geo:{map:'shenyang',roam:true,zoom:(current.mapView==='core'?3.1:1.25),center:(current.mapView==='core'?[123.45,41.80]:null),
+           scaleLimit:{min:1,max:8},label:{show:false},itemStyle:{borderColor: document.body.dataset.theme==='dark' ? '#1f2937' : '#fff', borderWidth:1}},
+      series:[{type:'map',map:'shenyang',geoIndex:0,data,emphasis:{label:{show:true}},select:{disabled:true},regions}]
+    },true);
+  }
+  $('#mapNewBtn').onclick=()=>{current.mapMarket='new';$('#mapNewBtn').classList.add('active');$('#mapSecondBtn').classList.remove('active'); const {newS,secS,months}=groupByMarket(slicePeriod(current.period)); renderMap(months,newS,secS,current.monthActive);};
+  $('#mapSecondBtn').onclick=()=>{current.mapMarket='second';$('#mapSecondBtn').classList.add('active');$('#mapNewBtn').classList.remove('active'); const {newS,secS,months}=groupByMarket(slicePeriod(current.period)); renderMap(months,newS,secS,current.monthActive);};
+  $('#viewCity').onclick=()=>{current.mapView='city';$('#viewCity').classList.add('active');$('#viewCore').classList.remove('active'); const {newS,secS,months}=groupByMarket(slicePeriod(current.period)); renderMap(months,newS,secS,current.monthActive);};
+  $('#viewCore').onclick=()=>{current.mapView='core';$('#viewCore').classList.add('active');$('#viewCity').classList.remove('active'); const {newS,secS,months}=groupByMarket(slicePeriod(current.period)); renderMap(months,newS,secS,current.monthActive);};
+  $('#mapReset').onclick=()=>{$('#viewCity').click();};
+
+  /* 建议卡（更狠） */
+  function factorRiskTags(r){const t=[];if(!r)return t;if(r.econfin<0.45)t.push('经济/金融偏弱');if(r.policy<0.45)t.push('政策支撑偏弱');if(r.sentiment<0.40)t.push('购房信心不足');if(r.quality<0.50)t.push('品质/宜居性不足');if(r.HRI<60)t.push('总体偏弱');return t;}
+  function avg3(series,i){if(i<2)return null;return (series[i].HRI+series[i-1].HRI+series[i-2].HRI)/3;}
+  function districtDiagnostics(monthStr,market,cityHRI){
+    const arr=buildDistrictSeries(monthStr,market,cityHRI).sort((a,b)=>a.value-b.value);
+    if(!arr.length)return[];
+    const worst=arr[0],best=arr[arr.length-1];
+    return [
+      `• 弱势优先：${worst.name} 低于全市 ${+(cityHRI-worst.value).toFixed(1)} 点，纳入“去库存化+微更新”清单（加装电梯、保温改造、停车治理），设月度清仓目标。`,
+      `• 优势守稳：${best.name} 高于全市 ${+(best.value-cityHRI).toFixed(1)} 点，严控恶性价格战，保障改善型供给节奏。`
+    ];
+  }
+  function adviceLines(prev,now,marketLabel,months,newS,secS,idx){
+    if(!now)return['• 数据暂不可用。'];
+    const lines=[]; const drop=(prev&&now&&now.HRI!=null&&prev.HRI!=null)?+(now.HRI-prev.HRI).toFixed(1):null;
+    const low=(k,th)=>(now[k]!=null&&now[k]<th); const series=(marketLabel==='新房')?newS:secS;
+    const cur3=avg3(series,idx), pre3=avg3(series,idx-1);
+    if(cur3!=null&&pre3!=null){const d3=+(cur3-pre3).toFixed(1); if(d3<0)lines.push(`• 3月滚动：出现 ${Math.abs(d3)} 点下行，启动周度跟踪+专题会商。`); else if(d3>0)lines.push(`• 3月滚动：稳中向上（+${d3}），放大“好房子”供给节奏。`);}
+    if(low('policy',0.45)||low('econfin',0.45)||now.HRI<60) lines.push('• 供给侧：制定分区去库存化台账，盘活低效地块/停缓建项目，压降超龄挂牌；增加中小户型与刚改产品。');
+    if(low('econfin',0.45)) lines.push('• 需求侧：推进“以旧换新+阶段性税费优惠+服务费指引”，打通换房链条；首套/改善差异化首付利率。');
+    if(low('quality',0.50)||marketLabel==='二手房') lines.push('• 品质侧：二手引入“品质分”与轻整装补贴；既有小区微更新（立面保温、电梯、口袋公园）。');
+    if(low('sentiment',0.40)||(drop!=null&&drop<0)) lines.push('• 预期侧：发布白名单交付月报；整治虚假折扣与恶性低价，稳定议价区间。');
+    if(drop!=null&&drop<0) lines.push(`• 风险提示：本月${marketLabel}HRI较上月下降 ${Math.abs(drop)} 点，建议滚动监测。`);
+    if(now.pred) lines.push('• 说明：该月为模型预测，需结合库存/信贷/土拍动态校正。');
+    const monthStr=months[idx]||now.date; lines.push(...districtDiagnostics(monthStr,marketLabel==='新房'?'new':'second',now.HRI||0));
+    if(!lines.length) lines.push(`• ${marketLabel}关键因子总体平稳，无显著下行驱动。`);
+    return lines;
+  }
+  function renderAdvice(newS,secS,idx){
+    const show=(current.period==='last12'||current.period==='2025'); const card=$('#adviceCard'); card.style.display=show?'block':'none'; if(!show)return;
+    const i=(typeof idx==='number'? idx : newS.length-1); const box=$('#adviceBox'); box.innerHTML='';
+    const prevNew=newS[i-1], nowNew=newS[i], prevSec=secS[i-1], nowSec=secS[i];
+    const chipsNew=factorRiskTags(nowNew).map(t=>`<span class="chip">${t}</span>`).join('')||'<span class="chip">总体平稳</span>';
+    const chipsSec=factorRiskTags(nowSec).map(t=>`<span class="chip">${t}</span>`).join('')||'<span class="chip">总体平稳</span>';
+    const months=groupByMarket(slicePeriod(current.period)).months;
+    const newDiv=document.createElement('div'); newDiv.style.borderBottom='1px solid #0001'; newDiv.style.paddingBottom='8px';
+    newDiv.innerHTML=`<b>新房市场</b> ${chipsNew}<ul>${adviceLines(prevNew,nowNew,'新房',months,newS,secS,i).map(x=>`<li>${x}</li>`).join('')}</ul>`;
+    const secDiv=document.createElement('div'); secDiv.innerHTML=`<b>二手房市场</b> ${chipsSec}<ul>${adviceLines(prevSec,nowSec,'二手房',months,newS,secS,i).map(x=>`<li>${x}</li>`).join('')}</ul>`;
+    box.appendChild(newDiv); box.appendChild(secDiv);
+    $('#dlAdvice').onclick=()=>{html2canvas($('#adviceCard'),{backgroundColor:getComputedStyle(document.body).getPropertyValue('--bg')||'#fff',scale:2}).then(canvas=>{const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download=`下行因素与建议_${$('#advMonth').textContent}.png`;a.click();});};
+  }
+
+  /* 联动 */
+  function syncByIndex(newS,secS,i){ setKPI(newS,secS,i); renderFactors(newS,secS,i); renderAdvice(newS,secS,i); const {months}=groupByMarket(slicePeriod(current.period)); renderMap(months,newS,secS,i); }
+  function renderAll(){
+    const rows=slicePeriod(current.period); const {newS,secS,months,predFlags}=groupByMarket(rows);
+    if(months.length&&(current.monthActive==null||current.monthActive>=months.length)) current.monthActive=months.length-1;
+    $('#monthSlider').max=Math.max(0,months.length-1); $('#monthSlider').value=current.monthActive;
+    $('#periodLabel').textContent=`时间段：${$('#periodSel').selectedOptions[0].text}`;
+    renderPolicies();
+    renderLine(months,newS,secS,predFlags);
+    renderHeat(months,newS,secS);
+    setKPI(newS,secS,current.monthActive);
+    renderFactors(newS,secS,current.monthActive);
+    renderAdvice(newS,secS,current.monthActive);
+    renderMap(months,newS,secS,current.monthActive);
+    $('#exportBtn').onclick=()=>{if(!chartLine)return;const a=document.createElement('a');a.href=chartLine.getDataURL({pixelRatio:2,backgroundColor:getComputedStyle(document.body).getPropertyValue('--bg')||'#fff'});a.download=`HRI_trend_${current.city}_${current.period}.png`;a.click();};
+  }
+  $('#monthSlider').addEventListener('input',(e)=>{const rows=slicePeriod(current.period);const {newS,secS,months}=groupByMarket(rows);const i=Math.max(0,Math.min(+e.target.value,months.length-1));current.monthActive=i;syncByIndex(newS,secS,i);});
+  $('#segNew').onclick=()=>{current.factorMarket='new';$('#segNew').classList.add('active');$('#segSecond').classList.remove('active');const rows=slicePeriod(current.period);const {newS,secS}=groupByMarket(rows);renderFactors(newS,secS,current.monthActive);};
+  $('#segSecond').onclick=()=>{current.factorMarket='second';$('#segSecond').classList.add('active');$('#segNew').classList.remove('active');const rows=slicePeriod(current.period);const {newS,secS}=groupByMarket(rows);renderFactors(newS,secS,current.monthActive);};
+  $('#modeBar').onclick=()=>{current.factorMode='bar';$('#modeBar').classList.add('active');$('#modeRadar').classList.remove('active');const rows=slicePeriod(current.period);const {newS,secS}=groupByMarket(rows);renderFactors(newS,secS,current.monthActive);};
+  $('#modeRadar').onclick=()=>{current.factorMode='radar';$('#modeRadar').classList.add('active');$('#modeBar').classList.remove('active');const rows=slicePeriod(current.period);const {newS,secS}=groupByMarket(rows);renderFactors(newS,secS,current.monthActive);};
+
+  function initCity(city){
+    current.city=city;
+    $('#cityTitle').textContent=`${city} · 商品住宅健康指数`;
+    $('#periodSel').value="last12"; current.period="last12";
+    current.monthActive=null; current.factorMarket='new'; current.factorMode='bar'; current.mapMarket='new'; current.mapView='city';
+    $('#segNew').classList.add('active'); $('#segSecond').classList.remove('active');
+    $('#modeBar').classList.add('active'); $('#modeRadar').classList.remove('active');
+    $('#mapNewBtn').classList.add('active'); $('#mapSecondBtn').classList.remove('active');
+    $('#viewCity').classList.add('active'); $('#viewCore').classList.remove('active');
+    renderAll();
+  }
+});
+</script>
+</body>
+</html>
